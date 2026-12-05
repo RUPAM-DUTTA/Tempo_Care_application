@@ -1,0 +1,41 @@
+// TEMPO Care for Android: a Trusted Web Activity that opens the web app full screen in Chrome,
+// so Bluetooth, fingerprint login and notifications work exactly as on the website.
+plugins { id 'com.android.application' }
+
+def ks = System.getenv('TEMPO_KEYSTORE')
+
+android {
+    namespace 'io.github.rupamdutta.tempocare'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'io.github.rupamdutta.tempocare'
+        minSdk 21
+        targetSdk 34
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
+        versionName "1.0.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
+    }
+    signingConfigs {
+        release {
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('TEMPO_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('TEMPO_KEY_ALIAS') ?: 'tempocare'
+                keyPassword System.getenv('TEMPO_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ks ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}

@@ -1,0 +1,74 @@
+# Builds the TEMPO Care Android app (APK) and saves it in this repository as apk/TEMPO-Care.apk.
+# Runs when the android/ folder changes, or by hand from the Actions tab ("Run workflow").
+#
+# Signing: add two repository secrets (Settings -> Secrets and variables -> Actions) so every build
+# is signed with the same key and installs as an update:
+#   ANDROID_KEYSTORE_B64       the release keystore, base64 encoded
+#   ANDROID_KEYSTORE_PASSWORD  its password
+# Without them the APK is signed with a temporary key (still installable, but a later build signed
+# with another key must be installed after uninstalling the old one).
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "TEMPO_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "TEMPO_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "Signing with the release key from the repository secrets."
+          else
+            echo "::warning::No release key in the repository secrets: the APK is signed with a temporary key."
+          fi
+
+      - name: Build APK
+        run: gradle -p android assembleRelease --no-daemon --stacktrace
+
+      - name: Save APK in the repository
+        run: |
+          mkdir -p apk
+          cp android/app/build/outputs/apk/release/app-release.apk apk/TEMPO-Care.apk
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs apk/TEMPO-Care.apk | grep -i "SHA-256" > apk/SIGNING-CERT-SHA256.txt || true
+          cat apk/SIGNING-CERT-SHA256.txt
+          git config user.name "Rupam Dutta"
+          git config user.email "rupam.khs1@gmail.com"
+          git add apk
+          git commit -m "Android APK build ${GITHUB_RUN_NUMBER}" || exit 0
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TEMPO-Care-apk
+          path: apk/TEMPO-Care.apk
