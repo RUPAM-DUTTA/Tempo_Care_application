@@ -111,6 +111,14 @@
                     <i class="fa-solid fa-users"></i> Care Family Login / Sign up
                 </button>
             </div>
+            <a id="apkLink" class="apk-link" href="apk/TEMPO-Care.apk" download hidden><i class="fa-brands fa-android"></i> Download the Android app</a>
+            <script>
+                // Shown in a phone's browser only (not inside the installed app)
+                (function () {
+                    const inApp = matchMedia('(display-mode: standalone)').matches || document.referrer.startsWith('android-app://');
+                    if (/Android/i.test(navigator.userAgent) && !inApp) document.getElementById('apkLink').hidden = false;
+                })();
+            </script>
         </div>
 
         <div class="auth-card glass-panel fade-in-up" id="authScreen" style="display: none;">

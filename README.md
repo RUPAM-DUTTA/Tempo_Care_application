@@ -220,3 +220,14 @@ The real-model smoke check in `.tools\check_local_model.py` uses synthetic recor
 ## Protocol references
 
 The integration follows the official [Ollama chat API](https://docs.ollama.com/api/chat). Portable setup follows [Ollama's Windows documentation](https://docs.ollama.com/windows), and local-only settings follow the [Ollama FAQ](https://docs.ollama.com/faq). Model metadata is available on the [Qwen2.5 7B page](https://ollama.com/library/qwen2.5:7b). Database deployment guidance follows [Supabase's API security documentation](https://supabase.com/docs/guides/api/securing-your-api).
+
+## Android app (APK)
+
+Download: **https://rupam-dutta.github.io/Tempo_Care_application/apk/TEMPO-Care.apk** (also in the `apk/` folder of this repository).
+
+Install on an Android phone: open the link in Chrome, tap *Download*, open the file and allow *Install unknown apps* for Chrome when asked. The app opens TEMPO Care full screen in Chrome's engine, so Bluetooth, fingerprint login and the device link work as on the website, and it always shows the latest version of the website.
+
+The APK is built by GitHub Actions (`.github/workflows/android.yml`) whenever the `android/` folder changes, or from the *Actions* tab with *Run workflow*. Add the repository secrets `ANDROID_KEYSTORE_B64` and `ANDROID_KEYSTORE_PASSWORD` so every build is signed with the same key.
+
+To hide the small web-address bar at the top of the app, publish `.well-known/assetlinks.json` (with the SHA-256 from `apk/SIGNING-CERT-SHA256.txt`) at `https://rupam-dutta.github.io/.well-known/assetlinks.json`, i.e. in a repository named `rupam-dutta.github.io`.
+
