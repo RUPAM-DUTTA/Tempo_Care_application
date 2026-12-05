@@ -674,6 +674,10 @@ const appAuth = {
             return;
         }
 
+        const loginBtn = document.querySelector('#formLogin button[onclick="appAuth.login()"]');
+        const loginText = loginBtn ? loginBtn.innerHTML : '';
+        if (loginBtn) { loginBtn.disabled = true; loginBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Logging in…'; }
+        tempoApi.onWaiting = (on) => { if (loginBtn && on) loginBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Starting server… (up to 1 min)'; };
         try {
             const user = await tempoApi.login(phone, pass, this.currentSelectedRole);
             aiChat.resetSession();
@@ -694,6 +698,9 @@ const appAuth = {
             }
         } catch (error) {
             alert(error.message);
+        } finally {
+            tempoApi.onWaiting = null;
+            if (loginBtn) { loginBtn.disabled = false; loginBtn.innerHTML = loginText; }
         }
     },
     logout: function() {

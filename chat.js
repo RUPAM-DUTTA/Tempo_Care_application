@@ -43,6 +43,22 @@ const tempoApi = {
             : 'The TEMPO Care server is unavailable. Start it with start.cmd.');
     },
 
+    // Keeps trying until the server answers (a sleeping free server can refuse or time out while it starts).
+    async waitForServer(maxMs) {
+        const deadline = Date.now() + maxMs;
+        for (;;) {
+            try {
+                const base = await (this.waking || this.resolve(false));
+                if (base !== null && base !== undefined) return base;
+                throw new ServerOffline('');
+            }
+            catch (error) {
+                if (!(error instanceof ServerOffline) || Date.now() > deadline) throw error;
+                await new Promise(r => setTimeout(r, 3000));
+            }
+        }
+    },
+
     // Starts a sleeping cloud server in the background (free hosting sleeps when unused).
     wake() {
         if (!this.publishedSite() || this.waking) return this.waking;
@@ -117,11 +133,22 @@ const tempoApi = {
     // Published site with no server reachable: check the family login against the database directly
     // (the same check the original app made). The assistant connects later, when its server is up.
     async directLogin(phone, password, role) {
-        this.wake();
         if (role === 'Admin') {
-            this.creds = null;
-            throw new Error('Admin login is checked by the TEMPO Care server, which is starting up. Please try again in a minute.');
+            // Admin is checked only by the server: wait for the sleeping free server to start (about a minute)
+            if (this.onWaiting) this.onWaiting(true);
+            try {
+                const base = await this.waitForServer(90000);
+                const { token, ...identity } = await this.serverLogin(base);
+                return identity;
+            } catch (error) {
+                this.creds = null;
+                if (error instanceof ServerOffline) throw new Error('The TEMPO Care server did not answer. Check your internet and try again.');
+                throw error;
+            } finally {
+                if (this.onWaiting) this.onWaiting(false);
+            }
         }
+        this.wake();
         const { data, error } = await supabaseClient.from('tempo_users').select('name,phone,role')
             .eq('phone', phone).eq('role', 'Care Family').eq('password', password).limit(1);
         if (error) { this.creds = null; throw new Error('The login could not be checked: ' + error.message); }
@@ -359,3 +386,6 @@ const aiChat = {
         }
     }
 };
+
+// Free cloud hosting sleeps when unused: start waking it as soon as the app opens.
+if (tempoApi.publishedSite()) tempoApi.wake();
