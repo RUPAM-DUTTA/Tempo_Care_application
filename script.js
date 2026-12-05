@@ -665,9 +665,12 @@ const appAuth = {
         if (block) block.remove();
     },
 
-    login: async function() {
-        const phone = document.getElementById('loginPhone').value.trim();
-        const pass = document.getElementById('loginPass').value;
+    // creds: {phone, password, role} from fingerprint login; otherwise the form is used.
+    // Returns false (fingerprint login only) when the saved details no longer match.
+    login: async function(creds) {
+        if (creds) this.currentSelectedRole = creds.role;
+        const phone = creds ? creds.phone : document.getElementById('loginPhone').value.trim();
+        const pass = creds ? creds.password : document.getElementById('loginPass').value;
 
         if (!phone || !pass) {
             alert("Please enter credentials.");
@@ -686,6 +689,7 @@ const appAuth = {
             document.getElementById('loginPass').value = '';
             document.getElementById('authOverlay').classList.remove('active');
             document.getElementById('currentUserDisplay').innerText = user.name;
+            if (typeof bioLogin !== 'undefined') bioLogin.afterLogin({ phone, password: pass, role: user.role }, user.name);
             document.getElementById('navAdminDashboard').style.display = user.role === 'Admin' ? 'flex' : 'none';
 
             await refreshAppState();
@@ -697,6 +701,7 @@ const appAuth = {
                 appNav.goToHome();
             }
         } catch (error) {
+            if (creds && /do not match/i.test(error.message || '')) return false;
             alert(error.message);
         } finally {
             tempoApi.onWaiting = null;
@@ -704,6 +709,7 @@ const appAuth = {
         }
     },
     logout: function() {
+        if (typeof bioLogin !== 'undefined') { bioLogin.session = null; bioLogin.render(); }
         aiChat.resetSession();
         tempoApi.logout();
         if(sidebarMenu.classList.contains('open')) toggleSidebar();

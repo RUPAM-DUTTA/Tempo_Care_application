@@ -1,9 +1,9 @@
 // TEMPO Care service worker: lets the app be installed and open without a connection.
 // Network first (so updates appear straight away), cached copy only when offline.
 // Only this site's own files are cached; the AI server, database and device traffic are never cached.
-const CACHE = 'tempo-care-v5';
+const CACHE = 'tempo-care-v6';
 const SHELL = ['./', './index.html', './style.css', './script.js', './chat.js', './device-link.js', './sensor.js',
-  './timeline.js', './report.js', './config.js', './vendor/mqtt.min.js', './manifest.webmanifest', './icons/icon-192.png'];
+  './timeline.js', './report.js', './biometric.js', './config.js', './vendor/mqtt.min.js', './manifest.webmanifest', './icons/icon-192.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });

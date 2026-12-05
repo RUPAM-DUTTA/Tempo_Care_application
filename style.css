@@ -656,3 +656,10 @@ html[data-theme="light"] .theme-switch { background: rgba(15, 23, 42, 0.05); }
 .theme-switch button { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 0; border-radius: 9px; background: none; color: var(--text-muted); font: 600 .9rem 'Inter', sans-serif; cursor: pointer; }
 .theme-switch button[aria-pressed="true"] { background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple)); color: #ffffff; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3); }
 html[data-theme="light"] .conn-info h3 { text-shadow: none; }
+
+/* Fingerprint login button on the welcome screen */
+.bio-login-btn { width: 100%; justify-content: center; font-size: 1.1rem; padding: 15px; }
+.bio-login-btn[hidden], #bioSettingRow[hidden] { display: none !important; }
+.bio-login-btn span { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; }
+.bio-login-btn small { font-size: .78rem; font-weight: 500; opacity: .85; }
+.bio-login-btn small:not(:empty)::before { content: ''; }

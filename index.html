@@ -101,6 +101,9 @@
             </div>
 
             <div class="role-buttons" style="margin-top: 40px; display: flex; flex-direction: column; gap: 15px;">
+                <button class="action-btn gradient-green bio-login-btn" id="btnBioLogin" hidden onclick="bioLogin.loginWithFingerprint()">
+                    <i class="fa-solid fa-fingerprint"></i> <span>Login with fingerprint<small id="bioLoginName"></small></span>
+                </button>
                 <button class="action-btn gradient-purple" style="width: 100%; justify-content: center; font-size: 1.1rem; padding: 15px;" onclick="appAuth.showAuthScreen('Admin')">
                     <i class="fa-solid fa-user-shield"></i> Developer Admin Login
                 </button>
@@ -563,6 +566,13 @@
                         <button type="button" data-theme-choice="light" aria-pressed="false"><i class="fa-solid fa-sun"></i> Light</button>
                     </div>
                 </div>
+                <div class="stat-item glass-sub-panel" id="bioSettingRow" hidden style="justify-content: space-between; gap: 12px;">
+                    <div style="display: flex; align-items: center; gap: 15px;">
+                        <div class="icon-bg glow-green"><i class="fa-solid fa-fingerprint text-green"></i></div>
+                        <div><strong class="text-main">Fingerprint login</strong><br><small class="text-muted">Unlock with fingerprint or face</small></div>
+                    </div>
+                    <label class="switch"><input type="checkbox" id="bioToggle" onchange="bioLogin.toggle(this)"><span class="slider"></span></label>
+                </div>
                 <div class="stat-item glass-sub-panel hover-scale-subtle" style="justify-content: space-between;">
                     <div style="display: flex; align-items: center; gap: 15px;">
                         <div class="icon-bg glow-blue"><i class="fa-solid fa-database text-blue"></i></div>
@@ -773,6 +783,7 @@
     <script src="chat.js"></script>
     <script src="report.js"></script>
     <script src="script.js"></script>
+    <script src="biometric.js"></script>
     <script src="timeline.js"></script>
     <script src="sensor.js"></script>
     <script>
