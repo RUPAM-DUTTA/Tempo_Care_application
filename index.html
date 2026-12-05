@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TEMPO Care - Micro Activity & Audio Identification</title>
+    <script>
+        try { if (localStorage.getItem('tempo.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
+    </script>
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#0b1024">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
@@ -515,6 +518,16 @@
             <div class="card glass-panel fade-in-up">
                 <div style="display: flex; align-items: center; margin-bottom: 20px;">
                     <h2 style="margin: 0; font-size: 1.5rem;" class="text-gradient-blue-purple"><i class="fa-solid fa-gear spin-hover"></i> Settings & Information</h2>
+                </div>
+                <div class="stat-item glass-sub-panel" style="justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+                    <div style="display: flex; align-items: center; gap: 15px;">
+                        <div class="icon-bg glow-orange"><i class="fa-solid fa-circle-half-stroke text-orange"></i></div>
+                        <div><strong class="text-main">Appearance</strong><br><small class="text-muted">Dark or light mode</small></div>
+                    </div>
+                    <div class="theme-switch" role="group" aria-label="Appearance">
+                        <button type="button" data-theme-choice="dark" aria-pressed="true"><i class="fa-solid fa-moon"></i> Dark</button>
+                        <button type="button" data-theme-choice="light" aria-pressed="false"><i class="fa-solid fa-sun"></i> Light</button>
+                    </div>
                 </div>
                 <div class="stat-item glass-sub-panel hover-scale-subtle" style="justify-content: space-between;">
                     <div style="display: flex; align-items: center; gap: 15px;">

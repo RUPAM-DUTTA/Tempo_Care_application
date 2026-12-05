@@ -573,3 +573,86 @@ input:checked + .slider:before { transform: translateX(20px); box-shadow: -2px 2
 .wifi-pass .input-field { margin: 0; padding: 10px 12px; flex: 1; min-width: 0; }
 .wifi-pass .action-btn { padding: 10px 16px; }
 .code-row[hidden], .wifi-panel[hidden], .sensor-packet[hidden] { display: none; }
+
+/* ======================================================================
+   Light mode (Settings → Appearance). Dark is the default; these rules
+   only apply when <html data-theme="light">.
+   ====================================================================== */
+html[data-theme="light"] {
+    --bg-main: #f4f7fb;
+    --border-color: rgba(15, 23, 42, 0.12);
+    --text-main: #0f172a;
+    --text-muted: #556274;
+    --accent-cyan: #0891b2;
+    --accent-green: #059669;
+    --accent-orange: #ea580c;
+    --accent-purple: #9333ea;
+    color-scheme: light;
+}
+html[data-theme="light"] body { background: linear-gradient(-45deg, #eef4ff, #f6f0ff, #eefaf7, #f4f7fb); background-size: 400% 400%; }
+html[data-theme="light"] .glass-panel { background: rgba(255, 255, 255, 0.86); border-color: rgba(15, 23, 42, 0.08); box-shadow: 0 6px 24px rgba(15, 23, 42, 0.08); }
+html[data-theme="light"] .glass-sub-panel { background: rgba(15, 23, 42, 0.03); border-color: rgba(15, 23, 42, 0.07); }
+html[data-theme="light"] .top-nav { background: rgba(255, 255, 255, 0.8); border-bottom-color: rgba(15, 23, 42, 0.08); }
+html[data-theme="light"] .title-container h1 { text-shadow: none; }
+html[data-theme="light"] .glass-nav { background: rgba(255, 255, 255, 0.9); border-top-color: rgba(15, 23, 42, 0.08); }
+html[data-theme="light"] .nav-item:hover:not(.active) .nav-icon-wrap { background: rgba(15, 23, 42, 0.06); }
+html[data-theme="light"] .sidebar-links li:hover { color: var(--text-main); background: rgba(15, 23, 42, 0.05); }
+html[data-theme="light"] .input-field,
+html[data-theme="light"] .tl-select { background: #ffffff; border-color: rgba(15, 23, 42, 0.18); color: var(--text-main); }
+html[data-theme="light"] .glow-focus:focus { background: #ffffff; }
+html[data-theme="light"] .input-field::placeholder { color: #8a96a8; }
+html[data-theme="light"] select option,
+html[data-theme="light"] .chat-scope select option,
+html[data-theme="light"] #viewTimeline select option,
+html[data-theme="light"] .recording-card select option { background: #ffffff; color: #0f172a; }
+html[data-theme="light"] .chat-scope .input-field { color-scheme: light; }
+html[data-theme="light"] .act-box,
+html[data-theme="light"] .aud-box { background: rgba(15, 23, 42, 0.04); border-color: rgba(15, 23, 42, 0.08); }
+html[data-theme="light"] .act-box.active,
+html[data-theme="light"] .aud-box.active { color: var(--text-main); }
+html[data-theme="light"] .pred-icon-large { background: rgba(15, 23, 42, 0.03); }
+html[data-theme="light"] .auth-overlay { background: rgba(241, 245, 249, 0.85); }
+html[data-theme="light"] .btn-back,
+html[data-theme="light"] .chip-action,
+html[data-theme="light"] .btn-icon,
+html[data-theme="light"] .tl-btn { background: rgba(15, 23, 42, 0.05); border-color: rgba(15, 23, 42, 0.15); color: var(--text-main); }
+html[data-theme="light"] .btn-back:hover,
+html[data-theme="light"] .chip-action:hover,
+html[data-theme="light"] .tl-btn:hover:not(:disabled) { background: rgba(15, 23, 42, 0.1); }
+html[data-theme="light"] .action-btn-danger:hover,
+html[data-theme="light"] .sidebar-links .logout-btn:hover { color: var(--accent-red); }
+html[data-theme="light"] .extra-fam-block,
+html[data-theme="light"] .family-member-item { background: rgba(15, 23, 42, 0.04); }
+html[data-theme="light"] .family-member-item:hover { background: rgba(15, 23, 42, 0.07); }
+html[data-theme="light"] .checkbox-group label:hover { background: rgba(15, 23, 42, 0.05); }
+html[data-theme="light"] .slider { background-color: rgba(15, 23, 42, 0.18); }
+html[data-theme="light"] .bot-msg { background: #ffffff; border-color: rgba(15, 23, 42, 0.1); }
+html[data-theme="light"] .chat-chip { background: rgba(59, 130, 246, 0.08); color: #1d4ed8; }
+html[data-theme="light"] .chat-chip:hover { color: #ffffff; }
+html[data-theme="light"] .chat-sources summary,
+html[data-theme="light"] .chat-examples summary { color: #1d4ed8; }
+html[data-theme="light"] .chat-examples-grid button { color: #334155; }
+html[data-theme="light"] .badge-blue { color: #1d4ed8; }
+html[data-theme="light"] .timeline-list li:hover { background: rgba(15, 23, 42, 0.03); color: var(--text-main); }
+html[data-theme="light"] .tl-tag.fix { color: #b45309; }
+html[data-theme="light"] .tl-tag.bad { color: #be123c; }
+html[data-theme="light"] .sensor-tile { background: rgba(15, 23, 42, 0.03); }
+html[data-theme="light"] .custom-scrollbar::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.03); }
+html[data-theme="light"] .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(15, 23, 42, 0.18); }
+html[data-theme="light"] .conn-btn { background: rgba(15, 23, 42, 0.03); border-color: rgba(15, 23, 42, 0.12); }
+html[data-theme="light"] .conn-btn:hover:not(:disabled),
+html[data-theme="light"] .conn-btn.active { background: rgba(8, 145, 178, 0.08); border-color: rgba(8, 145, 178, 0.45); }
+html[data-theme="light"] .conn-dot { background: #cbd5e1; }
+html[data-theme="light"] .wifi-panel { border-top-color: rgba(15, 23, 42, 0.08); }
+html[data-theme="light"] .wifi-item + .wifi-item { border-top-color: rgba(15, 23, 42, 0.06); }
+html[data-theme="light"] .wifi-row:hover,
+html[data-theme="light"] .wifi-icon-btn:hover { background: rgba(15, 23, 42, 0.04); }
+html[data-theme="light"] .wifi-bars i { background: rgba(15, 23, 42, 0.15); }
+html[data-theme="light"] hr { border-color: rgba(15, 23, 42, 0.1) !important; }
+
+/* Appearance switch in Settings */
+.theme-switch { display: inline-flex; padding: 4px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border-color); }
+html[data-theme="light"] .theme-switch { background: rgba(15, 23, 42, 0.05); }
+.theme-switch button { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 0; border-radius: 9px; background: none; color: var(--text-muted); font: 600 .9rem 'Inter', sans-serif; cursor: pointer; }
+.theme-switch button[aria-pressed="true"] { background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple)); color: #ffffff; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3); }
+html[data-theme="light"] .conn-info h3 { text-shadow: none; }

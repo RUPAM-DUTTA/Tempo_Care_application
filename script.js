@@ -1318,3 +1318,23 @@ function updateUI(dataStr) {
         console.warn("Error parsing UI update:", e);
     }
 }
+
+
+// --- Appearance: dark / light mode (saved on this device) ---
+const appTheme = {
+    get() { return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'; },
+    set(theme) {
+        if (theme === 'light') document.documentElement.dataset.theme = 'light';
+        else delete document.documentElement.dataset.theme;
+        try { localStorage.setItem('tempo.theme', theme); } catch (e) {}
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.content = theme === 'light' ? '#f4f7fb' : '#0b1024';
+        this.sync();
+        if (typeof sensorPlots !== 'undefined' && sensorPlots.applyTheme) sensorPlots.applyTheme();
+    },
+    sync() {
+        document.querySelectorAll('[data-theme-choice]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeChoice === this.get())));
+    }
+};
+document.querySelectorAll('[data-theme-choice]').forEach(b => b.addEventListener('click', () => appTheme.set(b.dataset.themeChoice)));
+appTheme.set(appTheme.get());

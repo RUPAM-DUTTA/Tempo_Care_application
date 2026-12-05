@@ -12,8 +12,26 @@ const sensorPlots = {
     timer: null,
     // Validated dark-surface categorical slots (blue, orange, aqua) and recessive chrome.
     colors: { distance: '#3987e5', velocity: '#d95926', angle: '#199e70', ink: '#94a3b8', grid: 'rgba(255,255,255,0.08)', axis: 'rgba(255,255,255,0.18)' },
+    themeColors() {
+        const light = document.documentElement.dataset.theme === 'light';
+        return light ? { ink: '#556274', grid: 'rgba(15,23,42,0.08)', axis: 'rgba(15,23,42,0.2)' }
+                     : { ink: '#94a3b8', grid: 'rgba(255,255,255,0.08)', axis: 'rgba(255,255,255,0.18)' };
+    },
+    // Recolour the chart axes and grid after the theme changes.
+    applyTheme() {
+        Object.assign(this.colors, this.themeColors());
+        if (!this.charts) return;
+        for (const chart of Object.values(this.charts)) {
+            const sc = chart.options.scales;
+            sc.x.ticks.color = sc.y.ticks.color = this.colors.ink;
+            sc.x.grid.color = sc.y.grid.color = this.colors.grid;
+            sc.x.border.color = this.colors.axis;
+            chart.update('none');
+        }
+    },
 
     init() {
+        Object.assign(this.colors, this.themeColors());
         document.getElementById('sensorPause').addEventListener('click', () => this.togglePause());
         document.getElementById('sensorClear').addEventListener('click', () => this.clear());
         if (typeof Chart === 'undefined') {
