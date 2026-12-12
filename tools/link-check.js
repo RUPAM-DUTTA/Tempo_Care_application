@@ -5,7 +5,8 @@ const id = process.argv[2];
 const routes = [
   ['main   (app side, wss 8084)', 'wss://broker.emqx.io:8084/mqtt'],
   ['main   (device side, mqtts 8883)', 'mqtts://broker.emqx.io:8883'],
-  ['backup (wss 443)', 'wss://mqtt.eclipseprojects.io:443/mqtt'],
+  ['backup (app side, wss 8884)', 'wss://broker.hivemq.com:8884/mqtt'],
+  ['backup (device side, mqtts 8883)', 'mqtts://broker.hivemq.com:8883'],
 ];
 function check([name, url]) {
   return new Promise((resolve) => {

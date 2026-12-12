@@ -23,9 +23,9 @@
     const BLE_CHAR_UUID    = 'beb5483e-36e1-4688-b7f5-ea07361b26a8';
     const DEFAULTS = {
         broker: 'wss://broker.emqx.io:8084/mqtt',   // must be the same broker as CONFIG_LIVE_MQTT_URI
-        // Second route on port 443 (the normal web port), for office / college / hotel networks that
-        // block 8084 or 8883. Must match CONFIG_LIVE_MQTT_URI2. Both routes run at the same time.
-        broker2: 'wss://mqtt.eclipseprojects.io:443/mqtt',
+        // Second route through another relay (HiveMQ), used at the same time, so the link keeps working
+        // when one relay or one port is unreachable. Must match CONFIG_LIVE_MQTT_URI2.
+        broker2: 'wss://broker.hivemq.com:8884/mqtt',
         prefix: 'tempocare/v1',
         user: '', pass: '',
         code: '',                                    // "TCxxxxxxxxxxxx-SECRET"

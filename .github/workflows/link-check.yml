@@ -6,9 +6,6 @@ on:
       device_id:
         description: Device id (TC + 12 characters, the part before the dash)
         required: true
-  push:
-    branches: [main]
-    paths: ['tools/link-check.js', 'tools/relay-candidates.js', '.github/workflows/link-check.yml']
 jobs:
   check:
     runs-on: ubuntu-latest
