@@ -23,6 +23,9 @@
     const BLE_CHAR_UUID    = 'beb5483e-36e1-4688-b7f5-ea07361b26a8';
     const DEFAULTS = {
         broker: 'wss://broker.emqx.io:8084/mqtt',   // must be the same broker as CONFIG_LIVE_MQTT_URI
+        // Second route on port 443 (the normal web port), for office / college / hotel networks that
+        // block 8084 or 8883. Must match CONFIG_LIVE_MQTT_URI2. Both routes run at the same time.
+        broker2: 'wss://mqtt.eclipseprojects.io:443/mqtt',
         prefix: 'tempocare/v1',
         user: '', pass: '',
         code: '',                                    // "TCxxxxxxxxxxxx-SECRET"
@@ -172,11 +175,32 @@
     }
 
     // ================================================================== Remote (MQTT over WSS)
+    // Two routes at once: the main broker and a backup on port 443. The device publishes on both, so
+    // whichever one both networks allow carries the data (duplicates are dropped by sequence number).
     const remote = {
-        client: null, ids: null,
+        links: [], ids: null,
+        get client() { return this.best(); },
         topics(id) {
             const p = settings.prefix.replace(/\/+$/, '');
             return { d: `${p}/${id}/d`, s: `${p}/${id}/s`, c: `${p}/${id}/c` };
+        },
+        urls() { return [settings.broker, settings.broker2].filter((u, i, a) => u && a.indexOf(u) === i); },
+        // the link to send commands on: one where the device is online, else any connected one
+        best() {
+            const up = this.links.filter(l => l.c.connected);
+            return (up.find(l => l.online === true) || up[0] || {}).c || null;
+        },
+        refresh() {
+            const up = this.links.some(l => l.c.connected && l.subscribed);
+            const trying = this.links.length > 0;
+            setState('remote', up ? 'on' : trying ? 'connecting' : 'off');
+            const subscribed = this.links.filter(l => l.subscribed);
+            const known = subscribed.filter(l => l.online !== null);
+            let online = state.deviceOnline;
+            if (known.some(l => l.online)) online = true;
+            else if (known.length && known.length === subscribed.length) online = false;   // every route says offline
+            else if (!subscribed.length) online = null;
+            if (state.deviceOnline !== online) { state.deviceOnline = online; emit('state', Object.assign({}, state)); }
         },
         connect() {
             const ids = parseCode(settings.code);
@@ -186,49 +210,68 @@
             this.ids = ids;
             const t = this.topics(ids.id);
             setState('remote', 'connecting');
-            const opts = {
-                clientId: 'tcapp-' + Math.random().toString(16).slice(2, 10),
-                clean: true, keepalive: 30, reconnectPeriod: 2000, connectTimeout: 10000,
-                protocolVersion: 4
-            };
-            if (settings.user) { opts.username = settings.user; opts.password = settings.pass; }
-            const c = mqtt.connect(settings.broker, opts);
-            this.client = c;
-            c.on('connect', () => {
-                if (this.client !== c) return;
-                c.subscribe([t.d, t.s], { qos: 0 }, (err) => {
-                    if (err) { console.error('[remote] subscribe', err); setState('remote', 'error'); return; }
-                    setState('remote', 'on');
-                    this.send({ cmd: 'status' });     // ask for the current state at once
-                    this.ping();
+            for (const url of this.urls()) {
+                const opts = {
+                    clientId: 'tcapp-' + Math.random().toString(16).slice(2, 10),
+                    clean: true, keepalive: 30, reconnectPeriod: 3000, connectTimeout: 10000,
+                    protocolVersion: 4
+                };
+                if (settings.user && url === settings.broker) { opts.username = settings.user; opts.password = settings.pass; }
+                let c;
+                try { c = mqtt.connect(url, opts); } catch (e) { console.warn('[remote]', url, e && e.message); continue; }
+                const link = { url, c, online: null, subscribed: false };
+                this.links.push(link);
+                c.on('connect', () => {
+                    if (!this.links.includes(link)) return;
+                    c.subscribe([t.d, t.s], { qos: 0 }, (err) => {
+                        if (err) { console.warn('[remote] subscribe', url, err); return; }
+                        link.subscribed = true;
+                        this.refresh();
+                        this.sendOn(c, { cmd: 'status' });     // ask for the current state at once
+                        this.sendOn(c, { cmd: 'ping', t: Date.now() });
+                    });
                 });
-            });
-            c.on('reconnect', () => { if (this.client === c) setState('remote', 'connecting'); });
-            c.on('offline', () => { if (this.client === c) setState('remote', 'connecting'); });
-            c.on('error', (e) => { console.warn('[remote]', e && e.message); if (this.client === c) setState('remote', 'error'); });
-            c.on('message', async (topic, payload) => {
-                if (this.client !== c) return;
-                try {
-                    const text = await open(ids.secret, payload);
+                const down = () => { if (this.links.includes(link)) { link.subscribed = false; link.online = null; this.refresh(); } };
+                c.on('reconnect', down);
+                c.on('offline', down);
+                c.on('close', down);
+                c.on('error', (e) => console.warn('[remote]', url, e && e.message));
+                c.on('message', async (topic, payload) => {
+                    if (!this.links.includes(link)) return;
+                    let text;
+                    try { text = await open(ids.secret, payload); }
+                    catch (e) {
+                        console.warn('[remote] message could not be decrypted — wrong pairing code?');
+                        emit('decrypt-error', topic);
+                        return;
+                    }
+                    let msg = null;
+                    try { msg = JSON.parse(text); } catch (e) {}
+                    if (msg && msg.type === 'status') {
+                        link.online = msg.online !== false;
+                        // "offline" on one route while the other route still reaches the device: ignore it
+                        if (msg.online === false && this.links.some(l => l !== link && l.online)) { this.refresh(); return; }
+                    }
                     parseLine(text, 'remote');
-                } catch (e) {
-                    console.warn('[remote] message could not be decrypted — wrong pairing code?');
-                    emit('decrypt-error', topic);
-                }
-            });
+                    this.refresh();
+                });
+            }
             return true;
         },
         disconnect() {
-            if (this.client) { const c = this.client; this.client = null; try { c.end(true); } catch (e) {} }
+            const links = this.links;
+            this.links = [];
+            for (const l of links) { try { l.c.end(true); } catch (e) {} }
             setState('remote', 'off');
         },
-        async send(obj) {
-            if (!this.client || !this.client.connected || !this.ids) return false;
+        async sendOn(c, obj) {
+            if (!c || !c.connected || !this.ids) return false;
             obj = Object.assign({ ts: Date.now() }, obj);
             const payload = await seal(this.ids.secret, JSON.stringify(obj));
-            this.client.publish(this.topics(this.ids.id).c, payload, { qos: 0 });
+            c.publish(this.topics(this.ids.id).c, payload, { qos: 0 });
             return true;
         },
+        send(obj) { return this.sendOn(this.best(), obj); },
         ping() { return this.send({ cmd: 'ping', t: Date.now() }); }
     };
 
@@ -373,7 +416,7 @@
         on, state, STALE_AFTER_MS,
         get settings() { return Object.assign({}, settings); },
         updateSettings(patch) {
-            const reconnect = ['broker', 'prefix', 'user', 'pass', 'code'].some(k => k in patch && patch[k] !== settings[k]);
+            const reconnect = ['broker', 'broker2', 'prefix', 'user', 'pass', 'code'].some(k => k in patch && patch[k] !== settings[k]);
             settings = Object.assign(settings, patch);
             saveSettings();
             if (reconnect && settings.code) remote.connect();
