@@ -1,0 +1,22 @@
+# Diagnostic: checks the internet relays and whether the device is publishing on them.
+name: Device link check
+on:
+  workflow_dispatch:
+    inputs:
+      device_id:
+        description: Device id (TC + 12 characters, the part before the dash)
+        required: true
+  push:
+    branches: [main]
+    paths: ['tools/link-check.js', '.github/workflows/link-check.yml']
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: npm install --no-save mqtt@5.10.1
+      - run: node tools/link-check.js "${{ github.event.inputs.device_id || 'TC30EDA0E25332' }}"
+      - name: Live site uses the two-route app
+        run: curl -s https://rupam-dutta.github.io/Tempo_Care_application/device-link.js | grep -c "broker2" || true
