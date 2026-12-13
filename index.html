@@ -207,6 +207,10 @@
                     <button class="conn-btn" id="btnWifi" aria-expanded="false"><i class="fa-solid fa-wifi"></i><span>Wi-Fi</span><span class="conn-dot" id="dotWifi"></span></button>
                     <button class="conn-btn" id="btnBle"><i class="fa-brands fa-bluetooth-b"></i><span>Bluetooth</span><span class="conn-dot" id="dotBle"></span></button>
                 </div>
+                <div class="dev-panel">
+                    <div class="wifi-head"><span>My devices</span></div>
+                    <ul class="dev-list" id="devList"><li class="wifi-empty"><i class="fa-solid fa-spinner fa-spin"></i> Looking for devices…</li></ul>
+                </div>
                 <div class="wifi-panel" id="wifiPanel" hidden>
                     <div class="wifi-head">
                         <span>Wi-Fi networks</span>
@@ -215,7 +219,7 @@
                     <ul class="wifi-list" id="wifiList"></ul>
                 </div>
                 <div class="code-row" id="codeRow" hidden>
-                    <input type="text" id="pairCode" class="input-field glow-focus" placeholder="Device code (on the device screen)" autocomplete="off" spellcheck="false">
+                    <input type="text" id="pairCode" class="input-field glow-focus" placeholder="Device ID, e.g. TC30EDA0E25332" autocomplete="off" spellcheck="false">
                     <button id="btnCodeConnect" class="action-btn gradient-green">Connect</button>
                 </div>
                 <p class="conn-msg" id="connMsg" role="status"></p>

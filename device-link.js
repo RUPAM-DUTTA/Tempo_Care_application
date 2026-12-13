@@ -47,20 +47,30 @@
     let settings = loadSettings();
 
     function parseCode(code) {
-        const m = /^\s*(TC[0-9A-F]{12})-([2-9A-HJ-NP-Z]{6,32})\s*$/i.exec(code || '');
-        return m ? { id: m[1].toUpperCase(), secret: m[2].toUpperCase() } : null;
+        // "TCxxxxxxxxxxxx" (the device ID is enough) or the old "TCxxxxxxxxxxxx-SECRET"
+        const m = /^\s*(TC[0-9A-F]{12})(?:-([2-9A-HJ-NP-Z]{6,32}))?\s*$/i.exec(code || '');
+        return m ? { id: m[1].toUpperCase(), secret: m[2] ? m[2].toUpperCase() : null } : null;
     }
 
     // ------------------------------------------------------------------ crypto (matches live_crypto.c)
     const enc = new TextEncoder(), dec = new TextDecoder();
-    let aesKey = null, aesFor = '';
+    const keyCache = new Map();
     async function getKey(secret) {
-        if (aesKey && aesFor === secret) return aesKey;
+        if (keyCache.has(secret)) return keyCache.get(secret);
         if (!window.crypto || !crypto.subtle) throw new Error('WebCrypto unavailable — open the app over HTTPS or localhost');
         const raw = await crypto.subtle.digest('SHA-256', enc.encode('tempocare-v1:' + secret));
-        aesKey = await crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
-        aesFor = secret;
-        return aesKey;
+        const k = await crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+        keyCache.set(secret, k);
+        return k;
+    }
+    // The relay key comes from the device ID (firmware: ll_crypto_derive_key(s_id)). Devices on
+    // older firmware still use the secret from the full code, so that is tried second.
+    function relayKeys(ids) { return ids.secret ? [ids.id, ids.secret] : [ids.id]; }
+    async function openAny(ids, bytes, prefer) {
+        const keys = relayKeys(ids);
+        if (prefer && keys.includes(prefer)) keys.sort((a, b) => (b === prefer) - (a === prefer));
+        for (const k of keys) { try { return { text: await open(k, bytes), key: k }; } catch (e) {} }
+        throw new Error('decrypt');
     }
     async function seal(secret, text) {
         const key = await getKey(secret);
@@ -208,6 +218,8 @@
             if (typeof mqtt === 'undefined') { console.error('mqtt.js not loaded'); setState('remote', 'error'); return false; }
             this.disconnect();
             this.ids = ids;
+            this.key = null;
+            rememberDevice(ids.id);
             const t = this.topics(ids.id);
             setState('remote', 'connecting');
             for (const url of this.urls()) {
@@ -239,7 +251,7 @@
                 c.on('message', async (topic, payload) => {
                     if (!this.links.includes(link)) return;
                     let text;
-                    try { text = await open(ids.secret, payload); }
+                    try { const r = await openAny(ids, payload, this.key); text = r.text; this.key = r.key; }
                     catch (e) {
                         console.warn('[remote] message could not be decrypted — wrong pairing code?');
                         emit('decrypt-error', topic);
@@ -267,13 +279,72 @@
         async sendOn(c, obj) {
             if (!c || !c.connected || !this.ids) return false;
             obj = Object.assign({ ts: Date.now() }, obj);
-            const payload = await seal(this.ids.secret, JSON.stringify(obj));
+            const payload = await seal(this.key || this.ids.id, JSON.stringify(obj));
             c.publish(this.topics(this.ids.id).c, payload, { qos: 0 });
             return true;
         },
         send(obj) { return this.sendOn(this.best(), obj); },
         ping() { return this.send({ cmd: 'ping', t: Date.now() }); }
     };
+
+    // ================================================================== device finder (like a CCTV app)
+    // Listens to the status of every TEMPO Care device on the relays and keeps a list with
+    // Online / Offline. A status only counts when it decrypts with the key of the device's own ID,
+    // so other traffic on the public relay is ignored.
+    const MY_KEY = 'tempocare.myDevices';
+    function myDevices() { try { return JSON.parse(localStorage.getItem(MY_KEY) || '[]'); } catch (e) { return []; } }
+    function rememberDevice(id) {
+        const l = myDevices().filter(x => x !== id); l.unshift(id);
+        try { localStorage.setItem(MY_KEY, JSON.stringify(l.slice(0, 10))); } catch (e) {}
+    }
+    const finder = {
+        clients: [], devices: {}, running: false,
+        start() {
+            if (this.running || typeof mqtt === 'undefined') return;
+            this.running = true;
+            for (const id of myDevices()) if (!this.devices[id]) this.devices[id] = { id, online: null, mine: true };
+            const p = settings.prefix.replace(/\/+$/, '');
+            for (const url of remote.urls()) {
+                let c;
+                try {
+                    c = mqtt.connect(url, { clientId: 'tcfind-' + Math.random().toString(16).slice(2, 10),
+                        clean: true, keepalive: 30, reconnectPeriod: 4000, connectTimeout: 10000, protocolVersion: 4 });
+                } catch (e) { continue; }
+                this.clients.push(c);
+                c.on('connect', () => c.subscribe(`${p}/+/s`, { qos: 0 }));
+                c.on('message', async (topic, payload) => {
+                    const id = (topic.split('/').slice(-2, -1)[0] || '').toUpperCase();
+                    if (!/^TC[0-9A-F]{12}$/.test(id)) return;
+                    const cur = parseCode(settings.code);
+                    const ids = { id, secret: cur && cur.id === id ? cur.secret : null };
+                    let msg;
+                    try { msg = JSON.parse((await openAny(ids, payload)).text); } catch (e) { return; }
+                    if (!msg || msg.type !== 'status') return;
+                    const d = this.devices[id] || (this.devices[id] = { id });
+                    const on = msg.online !== false;
+                    // one relay may still hold an old "offline" while the other has the device online
+                    if (!on && d.online && d.via && d.via !== url && Date.now() - d.at < 30000) return;
+                    Object.assign(d, { online: on, ssid: msg.ssid || d.ssid || '', at: Date.now(), via: url });
+                    emit('devices', this.list());
+                });
+            }
+            emit('devices', this.list());
+        },
+        stop() { for (const c of this.clients) { try { c.end(true); } catch (e) {} } this.clients = []; this.running = false; },
+        list() {
+            const mine = myDevices();
+            return Object.values(this.devices).sort((a, b) =>
+                (mine.indexOf(a.id) < 0) - (mine.indexOf(b.id) < 0) || (b.online === true) - (a.online === true) || a.id.localeCompare(b.id));
+        }
+    };
+    // a device that stopped sending live data for a while counts as offline
+    setInterval(() => {
+        const cur = parseCode(settings.code);
+        if (cur && finder.devices[cur.id] && state.deviceOnline === true) {
+            finder.devices[cur.id].online = true; finder.devices[cur.id].at = Date.now();
+        }
+        emit('devices', finder.list());
+    }, 5000);
 
     // ================================================================== Bluetooth (Web Bluetooth)
     const ble = {
@@ -331,7 +402,7 @@
             const pr = this.chr.properties;
             if (pr && !pr.write && !pr.writeWithoutResponse) return Promise.resolve(false);   // ESP32-S3 sketch: notify only
             const ids = parseCode(settings.code);
-            if (ids && ['wifi', 'wifi_forget', 'reboot', 'scan', 'pair'].includes(obj.cmd)) obj = Object.assign({ key: ids.secret }, obj);
+            if (ids && ids.secret && ['wifi', 'wifi_forget', 'reboot', 'scan', 'pair'].includes(obj.cmd)) obj = Object.assign({ key: ids.secret }, obj);
             const bytes = enc.encode(JSON.stringify(obj) + '\n');
             this.queue = this.queue.then(async () => {
                 for (let off = 0; off < bytes.length; off += 20) {
@@ -386,7 +457,7 @@
         send(obj) {
             if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
             const ids = parseCode(settings.code);
-            if (ids && ['wifi', 'wifi_forget', 'reboot', 'scan', 'pair'].includes(obj.cmd)) obj = Object.assign({ key: ids.secret }, obj);
+            if (ids && ids.secret && ['wifi', 'wifi_forget', 'reboot', 'scan', 'pair'].includes(obj.cmd)) obj = Object.assign({ key: ids.secret }, obj);
             this.ws.send(JSON.stringify(obj));
             return true;
         },
@@ -422,6 +493,9 @@
             if (reconnect && settings.code) remote.connect();
         },
         parseCode,
+        startFinder: () => finder.start(),
+        devices: () => finder.list(),
+        connectDevice(id) { this.updateSettings({ code: id, autoRemote: true }); return remote.connect(); },
         connectRemote: () => remote.connect(),
         disconnectRemote: () => remote.disconnect(),
         connectBLE: () => ble.connect(),

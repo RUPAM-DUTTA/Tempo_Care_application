@@ -883,8 +883,8 @@ const pairCodeInput = document.getElementById('pairCode');
 // Accepts the code as typed from the device screen: any case, spaces, with or without the dash.
 function normCode(v) {
     const c = String(v || '').toUpperCase().replace(/[\s_]+/g, '');
-    const m = /^(TC[0-9A-F]{12})-?([0-9A-Z]{6,32})$/.exec(c);
-    return m ? m[1] + '-' + m[2] : c;
+    const m = /^(TC[0-9A-F]{12})(?:-?([0-9A-Z]{6,32}))?$/.exec(c);
+    return m ? (m[2] ? m[1] + '-' + m[2] : m[1]) : c;
 }
 function linkEscape(t) { return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function connMsg(text, kind) {
@@ -964,6 +964,43 @@ const linkUI = {
         if (!wifiPanel.hidden) this.renderList();
     },
 
+    // My devices: every device with its Online / Offline state, like a CCTV app.
+    renderDevices(list) {
+        const el = document.getElementById('devList');
+        if (!el) return;
+        const st = deviceLink.state;
+        const cur = deviceLink.parseCode(deviceLink.settings.code);
+        const linked = st.local === 'on' || (st.remote === 'on' && st.deviceOnline === true);
+        const add = '<li><button class="dev-add" type="button" id="btnDevAdd">Add a device by ID</button></li>';
+        if (!list.length) {
+            el.innerHTML = '<li class="wifi-empty"><i class="fa-solid fa-spinner fa-spin"></i> Looking for devices…</li>' + add;
+            return;
+        }
+        el.innerHTML = list.map(d => {
+            const isCur = cur && cur.id === d.id;
+            const on = d.online === true, off = d.online === false;
+            const sub = on ? 'Online' + (d.ssid ? ' · ' + linkEscape(d.ssid) : '') : off ? 'Offline' : 'Checking…';
+            let btn;
+            if (isCur && linked) btn = '<button class="dev-btn is-on" type="button" disabled>Connected</button>';
+            else if (isCur && st.remote === 'connecting') btn = '<button class="dev-btn" type="button" disabled>Connecting…</button>';
+            else btn = `<button class="dev-btn" type="button" data-id="${d.id}"${off ? ' disabled' : ''}>Connect</button>`;
+            return `<li class="dev-item">
+                <span class="dev-dot${on ? ' on' : off ? ' off' : ''}"></span>
+                <span class="dev-text"><span class="dev-name">TEMPO Care</span><span class="dev-sub${on ? ' on' : ''}">${d.id} · ${sub}</span></span>
+                ${btn}
+            </li>`;
+        }).join('') + add;
+    },
+    async connectDevice(id) {
+        connMsg('Connecting…');
+        deviceLink.connectDevice(id);
+        this.renderDevices(deviceLink.devices());
+        if (await waitFor(deviceReachable, 15000)) { connMsg(''); return; }
+        if (deviceLink.state.remote === 'on')
+            connMsg('The device did not answer. Check that it is switched on and has Wi-Fi.', 'error');
+        else connMsg('No internet connection. Check this phone\'s internet.', 'error');
+    },
+
     async openWifi() {
         const open = wifiPanel.hidden;
         wifiPanel.hidden = !open;
@@ -978,9 +1015,7 @@ const linkUI = {
         const st = deviceLink.settings;
         const codeRow = document.getElementById('codeRow');
         if (!st.code) {
-            codeRow.hidden = false;
-            pairCodeInput.focus();
-            connMsg('Enter the device code.');
+            connMsg('Tap Connect next to your device in My devices.');
             return false;
         }
         connMsg('Connecting…');
@@ -990,7 +1025,6 @@ const linkUI = {
         if (deviceLink.state.remote === 'on')
             connMsg('The device is not online. Check that it is switched on and connected to your home Wi-Fi (set its Wi-Fi once with Bluetooth, next to the device).', 'error');
         else connMsg('No internet connection to the TEMPO Care relay. Check this phone\'s internet.', 'error');
-        codeRow.hidden = false;
         return false;
     },
     async scan() {
@@ -1079,8 +1113,21 @@ deviceLink.on('state', (st) => linkUI.render(st));
 deviceLink.on('live', (msg, raw) => updateUI(raw || msg));   // raw text: the sensor card shows the packet
 deviceLink.on('status', (st) => linkUI.renderStatus(st));
 deviceLink.on('paired', () => { linkUI.fillSettingsForm(); });
-deviceLink.on('need-pairing', () => { document.getElementById('codeRow').hidden = false; connMsg('Enter the device code.'); });
-deviceLink.on('decrypt-error', () => { connMsg('Wrong device code.', 'error'); });
+deviceLink.on('need-pairing', () => connMsg('Tap Connect next to your device in My devices.'));
+deviceLink.on('decrypt-error', () => {
+    if (!deviceReachable()) connMsg('This device runs old firmware. Flash the new firmware once, then it connects without a code.', 'error');
+});
+deviceLink.on('devices', (list) => linkUI.renderDevices(list));
+deviceLink.on('state', () => linkUI.renderDevices(deviceLink.devices()));
+document.getElementById('devList').addEventListener('click', (e) => {
+    const b = e.target.closest('.dev-btn[data-id]');
+    if (b) return linkUI.connectDevice(b.dataset.id);
+    if (e.target.closest('#btnDevAdd')) {
+        const row = document.getElementById('codeRow');
+        row.hidden = !row.hidden;
+        if (!row.hidden) pairCodeInput.focus();
+    }
+});
 deviceLink.on('scan', (aps) => linkUI.onScan(aps));
 deviceLink.on('ack', (m) => {
     if (m.cmd === 'pair' && !m.ok) return connMsg('Pairing closed. Restart the device to pair again.', 'error');
@@ -1095,11 +1142,9 @@ wifiList.addEventListener('click', (e) => {
 });
 document.getElementById('btnCodeConnect').addEventListener('click', () => {
     const code = normCode(pairCodeInput.value);
-    if (!deviceLink.parseCode(code)) return connMsg('Invalid device code.', 'error');
+    if (!deviceLink.parseCode(code)) return connMsg('Enter the device ID, e.g. TC30EDA0E25332.', 'error');
     document.getElementById('codeRow').hidden = true;
-    deviceLink.updateSettings({ code, autoRemote: true });
-    deviceLink.connectRemote();
-    if (!wifiPanel.hidden) linkUI.scan();
+    linkUI.connectDevice(code);
 });
 
 function bleErrorText(err) {
@@ -1138,6 +1183,7 @@ btnDisconnect.addEventListener('click', () => {
 });
 
 linkUI.fillSettingsForm();
+deviceLink.startFinder();
 
 // The local LLM assistant is implemented in chat.js.
 
