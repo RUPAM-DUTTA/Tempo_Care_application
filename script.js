@@ -936,11 +936,12 @@ const linkUI = {
     render(state) {
         const on = deviceLink.anyConnected();
         const busy = ['remote', 'ble', 'local'].some(k => state[k] === 'connecting');
-        const wifiOn = state.local === 'on' || (state.remote === 'on' && state.deviceOnline !== false);
+        const wifiOn = state.local === 'on' || (state.remote === 'on' && state.deviceOnline === true);
         const icon = document.getElementById('connIcon');
         let text = 'Disconnected', cls = 'red';
         if (state.ble === 'on' || wifiOn) { text = 'Connected'; cls = 'green'; }
         else if (state.remote === 'on' && state.deviceOnline === false) { text = 'Device offline'; cls = 'orange'; }
+        else if (state.remote === 'on') { text = 'Waiting for device…'; cls = 'orange'; }
         else if (busy) { text = 'Connecting…'; cls = 'orange'; }
         connStatus.innerText = text;
         connStatus.className = 'text-' + cls;
@@ -986,8 +987,9 @@ const linkUI = {
         deviceLink.updateSettings({ autoRemote: true });
         if (deviceLink.state.remote !== 'on') deviceLink.connectRemote();
         if (await waitFor(deviceReachable, 10000)) { connMsg(''); return true; }
-        if (deviceLink.state.remote === 'on' && deviceLink.state.deviceOnline === false) connMsg('Device offline. Check that it is on and on Wi-Fi.', 'error');
-        else connMsg('Cannot reach the device.', 'error');
+        if (deviceLink.state.remote === 'on')
+            connMsg('The device is not online. Check that it is switched on and connected to your home Wi-Fi (set its Wi-Fi once with Bluetooth, next to the device).', 'error');
+        else connMsg('No internet connection to the TEMPO Care relay. Check this phone\'s internet.', 'error');
         codeRow.hidden = false;
         return false;
     },
