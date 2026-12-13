@@ -27,3 +27,14 @@ function check([name, url]) {
   for (const line of await Promise.all(routes.map(check))) console.log(line);
   // status message sizes: ~60 B = "offline" (last will), larger = "online" status with Wi-Fi details
 })();
+
+// Which TEMPO Care devices are on the relays at all (ids only)?
+setTimeout(() => {
+  for (const url of ['mqtts://broker.emqx.io:8883', 'mqtts://broker.hivemq.com:8883']) {
+    const ids = new Map();
+    const c = mqtt.connect(url, { connectTimeout: 12000, reconnectPeriod: 0 });
+    c.on('connect', () => c.subscribe('tempocare/v1/+/+'));
+    c.on('message', (t, p, pk) => { const [, , id, kind] = t.split('/'); const k = id + ' ' + kind; ids.set(k, (ids.get(k) || 0) + 1); });
+    setTimeout(() => { console.log('DEVICES on ' + url + ': ' + ([...ids].map(([k, n]) => k + ' x' + n).join(', ') || 'none')); c.end(true); }, 20000);
+  }
+}, 26000);
