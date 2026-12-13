@@ -333,7 +333,9 @@
         stop() { for (const c of this.clients) { try { c.end(true); } catch (e) {} } this.clients = []; this.running = false; },
         list() {
             const mine = myDevices();
-            return Object.values(this.devices).sort((a, b) =>
+            const cur = parseCode(settings.code);
+            // hide entries that never answered (e.g. an old ID), unless it is the one in use
+            return Object.values(this.devices).filter(d => d.online !== null && d.online !== undefined || (cur && cur.id === d.id && state.deviceOnline)).sort((a, b) =>
                 (mine.indexOf(a.id) < 0) - (mine.indexOf(b.id) < 0) || (b.online === true) - (a.online === true) || a.id.localeCompare(b.id));
         }
     };

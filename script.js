@@ -1115,7 +1115,7 @@ deviceLink.on('status', (st) => linkUI.renderStatus(st));
 deviceLink.on('paired', () => { linkUI.fillSettingsForm(); });
 deviceLink.on('need-pairing', () => connMsg('Tap Connect next to your device in My devices.'));
 deviceLink.on('decrypt-error', () => {
-    if (!deviceReachable()) connMsg('This device runs old firmware. Flash the new firmware once, then it connects without a code.', 'error');
+    if (!deviceReachable()) connMsg('Device not reachable. Pick your device in My devices.', 'error');
 });
 deviceLink.on('devices', (list) => linkUI.renderDevices(list));
 deviceLink.on('state', () => linkUI.renderDevices(deviceLink.devices()));
