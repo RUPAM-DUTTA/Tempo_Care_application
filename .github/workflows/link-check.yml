@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
       - run: npm install --no-save mqtt@5.10.1
-      - run: node tools/link-check.js "${{ github.event.inputs.device_id || 'TC30EDA0E25332' }}"
+      - run: node tools/app-check.js "${{ github.event.inputs.device_id || 'TC30EDA0E25332' }}"; node tools/link-check.js "${{ github.event.inputs.device_id || 'TC30EDA0E25332' }}"
       - run: node tools/relay-candidates.js
       - name: Live site uses the two-route app
         run: curl -s https://rupam-dutta.github.io/Tempo_Care_application/device-link.js | grep -c "broker2" || true
