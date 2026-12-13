@@ -13,11 +13,13 @@ for (const url of ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:88
       t0 = Date.now(); c.publish(`tempocare/v1/${id}/c`, await seal(JSON.stringify({ cmd: 'ping', t: t0 })));
     });
   });
-  c.on('message', async (t, p) => {
-    let m; try { m = JSON.parse(await open(p)); } catch (e) { r.bad++; return; }
+  const log = [];
+  c.on('message', async (t, p, pkt) => {
+    let m; try { m = JSON.parse(await open(p)); } catch (e) { r.bad++; if (log.length < 8) log.push(`${t.slice(-1)} ${p.length}B${pkt.retain ? ' R' : ''} unreadable`); return; }
+    if (log.length < 8) log.push(`${t.slice(-1)} ${p.length}B${pkt.retain ? ' R' : ''} ${m.type} ${m.type === 'status' ? JSON.stringify(m).slice(0, 120) : ''}`);
     if (m.type === 'status') r.status = m.online === false ? 'OFFLINE' : 'ONLINE';
     else if (m.type === 'pong' && !r.pong) r.pong = (Date.now() - t0) + ' ms';
     else if (m.type === 'live') r.live++;
   });
-  setTimeout(() => { console.log(`${url}: status=${r.status} | live msgs read=${r.live} | ping answered=${r.pong} | unreadable=${r.bad}`); c.end(true); }, 20000);
+  setTimeout(() => { console.log(`${url}: status=${r.status} | live msgs read=${r.live} | ping answered=${r.pong} | unreadable=${r.bad}\n   ` + log.join('\n   ')); c.end(true); }, 20000);
 }
